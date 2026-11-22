@@ -3,6 +3,15 @@ export DOCKER_BUILDKIT=1
 docker build --rm -f linux-build-env.x64 -t fibjs/linux-build-env:x64 .
 docker build --rm -f linux-build-env.ia32 -t fibjs/linux-build-env:ia32 .
 docker build --rm -f linux-build-env.arm64 -t fibjs/linux-build-env:arm64 .
+
+# The native arm64 image is the same recipe on an arm64 base image, so it is
+# meant for arm64 hosts; anywhere else every step would run under emulation.
+case $(uname -m) in
+arm64 | aarch64)
+    docker build --rm -f linux-build-env.arm64-native -t fibjs/linux-build-env:arm64-native .
+    ;;
+esac
+
 docker build --rm -f linux-build-env.arm -t fibjs/linux-build-env:arm .
 docker build --rm -f linux-build-env.mips64 -t fibjs/linux-build-env:mips64 .
 docker build --rm -f linux-build-env.ppc64 -t fibjs/linux-build-env:ppc64 .

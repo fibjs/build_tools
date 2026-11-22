@@ -1,0 +1,30 @@
+# check=skip=FromPlatformFlagConstDisallowed
+# Native arm64 build environment: the same recipe as linux-build-env.x64, on an
+# arm64 base image, for hosts that are arm64 themselves (Apple Silicon, an arm64
+# virtual machine, an arm64 runner).
+#
+# The :arm64 image stays the general one - it is an x64 image that cross
+# compiles linux/arm64 with clang --target=aarch64-linux-gnu and runs the result
+# through qemu, which is what an x64 host needs. On an arm64 host that setup
+# emulates the x64 image and then cross compiles on top of it; this image
+# compiles natively instead.
+#
+# The base stays ubuntu 20.04 so the produced binaries keep the glibc the x64
+# image produces, and it carries neither qemu nor the cross toolchain: the host
+# compiler targets arm64 by itself.
+#
+# The platform is pinned on purpose, which is what the skipped check complains
+# about: a Dockerfile that is built elsewhere would otherwise resolve the base
+# to that host's architecture and quietly produce an image that is not native
+# arm64 at all. build_env.sh only selects this image on an arm64 host.
+FROM --platform=linux/arm64 ubuntu:20.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get upgrade -y && apt-get install sudo curl -y && \
+    apt-get install make cmake ccache git clang-18 -y && \
+    apt-get install libgtk-3-dev -y && \
+    apt-get install libedit-dev -y
+
+RUN chmod 777 /root
+RUN echo "adduser \$1 --uid \$2 --disabled-password --no-create-home --gecos '' -q" > /usr/build_user.sh

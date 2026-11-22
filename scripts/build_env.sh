@@ -353,9 +353,54 @@ for i in $@; do
 done
 
 if [[ $BUILD_DOCKER ]]; then
+    # The architecture the daemon runs, which is the one its containers execute
+    # without emulation.  Docker spells 64-bit x86 amd64 and 32-bit x86 386, the
+    # build spells them x64 and ia32; the two agree on every other architecture.
+    DAEMON_ARCH=$(docker version --format '{{.Server.Arch}}' 2>/dev/null)
+    case "${DAEMON_ARCH}" in
+    amd64) DAEMON_ARCH=x64 ;;
+    386 | i386) DAEMON_ARCH=ia32 ;;
+    esac
+
+    # Without an architecture the build targets the machine it runs on, as it
+    # does without docker; a cross build has to be asked for.  The architecture
+    # goes into the container as well: normally its image is native and would
+    # detect the same target, but the cross image of that architecture runs on
+    # another one and would otherwise build for the wrong target.
     if [[ "${BUILD_ARCH}" == "" ]]; then
-        BUILD_ARCH=x64
+        BUILD_ARCH="${DAEMON_ARCH:-x64}"
+        args="${args} ${BUILD_ARCH}"
     fi
+
+    # Pick the image.  The architecture tagged images are built for one target
+    # from any host: they carry a cross toolchain (and qemu) so an x64 host can
+    # produce arm64 output.  A host whose own architecture matches the target
+    # pays for that twice, since the whole image is then emulated.  The -native
+    # variant of an image is the same recipe on a native base image, so it only
+    # exists - and is only usable - for a host of that architecture.  Use it when
+    # it is present, which keeps the emulating image for everyone else.
+    # BUILD_IMAGE names the image outright and skips the choice.
+    if [[ "$BUILD_IMAGE" == "" ]]; then
+        BUILD_IMAGE="fibjs/${BUILD_DOCKER}-build-env:${BUILD_ARCH}"
+
+        case "${BUILD_ARCH}" in
+        x64) TARGET_ARCH=amd64 ;;
+        ia32) TARGET_ARCH=386 ;;
+        *) TARGET_ARCH="${BUILD_ARCH}" ;;
+        esac
+
+        if [[ "${DAEMON_ARCH}" == "${BUILD_ARCH}" ]]; then
+            NATIVE_IMAGE="${BUILD_IMAGE}-native"
+            # The tag states an intent, not a fact: an image built for another
+            # architecture would die on exec, so ask the image itself.
+            if [[ "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "${NATIVE_IMAGE}" 2>/dev/null)" == "linux/${TARGET_ARCH}" ]]; then
+                BUILD_IMAGE="${NATIVE_IMAGE}"
+            else
+                echo " - ${NATIVE_IMAGE} is not available locally; docker pull it to build natively"
+            fi
+        fi
+    fi
+    echo " - using docker image ${BUILD_IMAGE}"
 
     if [ -t 1 ]; then DOCKER_TTY='ti'; else DOCKER_TTY='i'; fi
 
@@ -364,10 +409,10 @@ if [[ $BUILD_DOCKER ]]; then
     # cannot always be re-derived (build_tools may be the repository root).
     DOCKER_ENV="-e VENDER_ROOT=${VENDER_ROOT} -e WORK_ROOT=${WORK_ROOT} -e BUILD_ENTRY=${BUILD_ENTRY:-${VENDER_ROOT}} -e EXTRA_DEPS_DIR=${EXTRA_DEPS_DIR}"
     if [[ $USER_ID == 0 ]]; then
-        docker run -${DOCKER_TTY} --rm -v ${WORK_ROOT}:${WORK_ROOT} ${DOCKER_ENV} fibjs/${BUILD_DOCKER}-build-env:${BUILD_ARCH} \
+        docker run -${DOCKER_TTY} --rm -v ${WORK_ROOT}:${WORK_ROOT} ${DOCKER_ENV} ${BUILD_IMAGE} \
             bash -c "cd ${BUILD_ENTRY:-${VENDER_ROOT}} && bash build ${args}"
     else
-        docker run -${DOCKER_TTY} --rm -v ${WORK_ROOT}:${WORK_ROOT} ${DOCKER_ENV} fibjs/${BUILD_DOCKER}-build-env:${BUILD_ARCH} \
+        docker run -${DOCKER_TTY} --rm -v ${WORK_ROOT}:${WORK_ROOT} ${DOCKER_ENV} ${BUILD_IMAGE} \
             bash -c "cd ${BUILD_ENTRY:-${VENDER_ROOT}} && bash /usr/build_user.sh ${USER} ${USER_ID} && sudo -E -u ${USER} bash build ${args}"
     fi
     exit $?

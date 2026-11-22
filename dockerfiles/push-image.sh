@@ -1,6 +1,7 @@
 docker image push fibjs/linux-build-env:x64
 docker image push fibjs/linux-build-env:ia32
 docker image push fibjs/linux-build-env:arm64
+docker image push fibjs/linux-build-env:arm64-native
 docker image push fibjs/linux-build-env:arm
 docker image push fibjs/linux-build-env:mips64
 docker image push fibjs/linux-build-env:ppc64
