@@ -50,13 +50,30 @@ if [[ "$HOST_OS" == "Linux" ]]; then
     # container, where the pinned qemu lives.  Children started through
     # process.execPath go through binfmt as well, so this covers them too, which
     # invoking qemu explicitly from test.sh would not.
+    #
+    # ppc64 needs the same treatment for a different reason: the runner-side
+    # emulator installed by docker/setup-qemu-action (tonistiigi/binfmt:latest,
+    # qemu 10.2 as of 2026-11) loses futex wakeups and corrupts guest mappings
+    # on ppc64le.  The exlib suite loses a service wakeup every few dozen runs
+    # and occasionally dies with SIGSEGV inside the stack registry, where a
+    # registry vector points at a mapping the guest never unmapped.  qemu 9.2.2
+    # and the 7.2 pinned into the image do not have either bug, and the pinned
+    # 7.2 also passes the ppc64 jssdk suite, so point the handler at the image's
+    # emulator for this architecture as well.
+    binfmt_name=
     if [[ "$BUILD_TARGET" == "android" && "$BUILD_ARCH" == "arm64" ]]; then
-        binfmt=/proc/sys/fs/binfmt_misc/qemu-aarch64
+        binfmt_name=qemu-aarch64
+    elif [[ "$BUILD_ARCH" == "ppc64" ]]; then
+        binfmt_name=qemu-ppc64le
+    fi
+
+    if [[ -n "$binfmt_name" ]]; then
+        binfmt=/proc/sys/fs/binfmt_misc/$binfmt_name
         if [[ -e "$binfmt" ]]; then
             magic=$(sed -n 's/^magic //p' "$binfmt" | sed 's/../\\x&/g')
             mask=$(sed -n 's/^mask //p' "$binfmt" | sed 's/../\\x&/g')
             sudo sh -c "echo -1 > $binfmt"
-            sudo sh -c "printf '%s' ':qemu-aarch64:M:0:$magic:$mask:/usr/bin/qemu-aarch64-static:' > /proc/sys/fs/binfmt_misc/register"
+            sudo sh -c "printf '%s' ':$binfmt_name:M:0:$magic:$mask:/usr/bin/$binfmt_name-static:' > /proc/sys/fs/binfmt_misc/register"
             cat "$binfmt"
         fi
     fi
