@@ -1,6 +1,6 @@
 FROM fibjs/linux-build-env:x64
 
-RUN curl -o loongarch64-linux-gnu.tar.xz --retry 5 -LO https://github.com/sunhaiyong1978/CLFS-for-LoongArch/releases/download/8.0/loongarch64-clfs-8.0-cross-tools-gcc-glibc.tar.xz && \
+RUN curl -o loongarch64-linux-gnu.tar.xz --retry 5 -LO https://github.com/sunhaiyong1978/CLFS-for-LoongArch/releases/download/8.1/CLFS-loongarch64-8.1-x86_64-cross-tools-gcc-glibc.tar.xz && \
     tar -C /usr -xvf loongarch64-linux-gnu.tar.xz && \
     rm loongarch64-linux-gnu.tar.xz
 

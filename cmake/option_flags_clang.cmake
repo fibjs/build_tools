@@ -58,6 +58,10 @@ macro(configure_clang_cl_mp)
 endmacro()
 
 if("${BUILD_OS}" STREQUAL "Alpine")
+    # musl exposes struct stat64/fstat64 only with _LARGEFILE64_SOURCE; glibc
+    # also gets them through _GNU_SOURCE.  FileStream uses the explicit 64-bit
+    # variants, so define it for every Alpine target.
+    set(flags "${flags} -D_LARGEFILE64_SOURCE")
     if(${BUILD_ARCH} STREQUAL "arm")
         set(flags "${flags} -march=armv7-a -mfpu=vfp3 -marm")
     endif()
@@ -85,13 +89,20 @@ elseif("${BUILD_OS}" STREQUAL "Linux")
             message(FATAL_ERROR "Unsupported target architecture {${BUILD_ARCH}}.")
         endif()
 
-        execute_process(
-            COMMAND gcc -dumpversion
-            OUTPUT_VARIABLE GCC_VERSION
-            OUTPUT_STRIP_TRAILING_WHITESPACE
-        )
+        # The cross images install the focal GCC 10 libstdc++ for every target
+        # next to the old GCC 9 default.  Pointing clang at the GCC 10
+        # installation keeps the target headers, libstdc++ and libstdc++.a on
+        # the same version; the old explicit `-I.../c++/<host gcc>` path mixed
+        # GCC 9 headers with the newer library the linker picked.
+        set(GCC_CROSS_VERSION 10)
+        set(GCC_CROSS_INSTALL_DIR "/usr/lib/gcc-cross/${BUILD_TARGET}/${GCC_CROSS_VERSION}")
+        if(NOT EXISTS "${GCC_CROSS_INSTALL_DIR}")
+            message(FATAL_ERROR
+                "GCC ${GCC_CROSS_VERSION} cross toolchain not found for "
+                "${BUILD_TARGET}: ${GCC_CROSS_INSTALL_DIR}")
+        endif()
 
-        set(flags "${flags} --target=${BUILD_TARGET} -I/usr/${BUILD_TARGET}/include -I/usr/${BUILD_TARGET}/include/c++/${GCC_VERSION}/${BUILD_TARGET}")
+        set(flags "${flags} --target=${BUILD_TARGET} --gcc-install-dir=${GCC_CROSS_INSTALL_DIR} -I/usr/${BUILD_TARGET}/include")
         set(link_flags "${link_flags} -L/usr/${BUILD_TARGET}/lib")
 
         set(CMAKE_ASM_COMPILER_TARGET "${BUILD_TARGET}")
@@ -251,19 +262,4 @@ elseif(${BUILD_TYPE} STREQUAL "debug")
     endif()
 endif()
 
-if(NOT "${BUILD_OS}" STREQUAL "Windows")
-    # HAS_COMPARE is probed once per build tree (option_config.cmake: config()),
-    # and config() adds the bundled fallback header directory when the toolchain
-    # has no usable <compare>.  A library that runs its own checks (no top level
-    # project, see option.cmake) picks the directory up from its own config()
-    # call, so only the result of an already executed probe is honoured here:
-    # this file is included *before* the probes run, and adding the directory
-    # unconditionally would make the fallback headers shadow the system ones -
-    # the probe would then answer for the patch instead of the toolchain, and a
-    # toolchain that has <compare> (libstdc++ 10, C++20 mode) would be compiled
-    # against the bundled <concepts>, which redefines what its own <type_traits>
-    # already provides.
-    if(DEFINED HAS_COMPARE AND NOT HAS_COMPARE)
-        include_directories("${CMAKE_CURRENT_LIST_DIR}/../patch/cxx20/10")
-    endif()
-endif()
+

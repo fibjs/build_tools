@@ -11,19 +11,26 @@ ENV AS=${CROSS_ROOT}/bin/llvm-as \
     CXX=${CROSS_ROOT}/bin/clang++ \
     LD=${CROSS_ROOT}/bin/ld
 
-ENV ANDROID_NDK_REVISION 26b
-ENV ANDROID_API 25
+ENV ANDROID_NDK_REVISION=30
+ENV ANDROID_API=25
+ENV ANDROID_NDK_ROOT=/opt/android-ndk-r${ANDROID_NDK_REVISION}
+ENV ANDROID_TOOLCHAIN=${ANDROID_NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64
+ENV ANDROID_TARGET=armv7a-linux-androideabi${ANDROID_API}
 
 RUN mkdir -p /build && \
     cd /build && \
     curl -O https://dl.google.com/android/repository/android-ndk-r${ANDROID_NDK_REVISION}-linux.zip && \
     unzip ./android-ndk-r${ANDROID_NDK_REVISION}-linux.zip && \
-    cd android-ndk-r${ANDROID_NDK_REVISION} && \
-    ./build/tools/make_standalone_toolchain.py \
-      --arch arm \
-      --api ${ANDROID_API} \
-      --stl=libc++ \
-      --install-dir=${CROSS_ROOT} && \
+    mv android-ndk-r${ANDROID_NDK_REVISION} ${ANDROID_NDK_ROOT} && \
+    mkdir -p ${CROSS_ROOT}/bin && \
+    for t in llvm-as llvm-ar llvm-ranlib llvm-strip llvm-nm llvm-objcopy llvm-objdump ld; do \
+        ln -sf ${ANDROID_TOOLCHAIN}/bin/$t ${CROSS_ROOT}/bin/$t; \
+    done && \
+    printf '#!/bin/sh\nexec %s/bin/clang --target=%s --sysroot=%s/sysroot -stdlib=libc++ "$@"\n' \
+        "${ANDROID_TOOLCHAIN}" "${ANDROID_TARGET}" "${ANDROID_TOOLCHAIN}" > ${CROSS_ROOT}/bin/clang && \
+    printf '#!/bin/sh\nexec %s/bin/clang++ --target=%s --sysroot=%s/sysroot -stdlib=libc++ "$@"\n' \
+        "${ANDROID_TOOLCHAIN}" "${ANDROID_TARGET}" "${ANDROID_TOOLCHAIN}" > ${CROSS_ROOT}/bin/clang++ && \
+    chmod +x ${CROSS_ROOT}/bin/clang ${CROSS_ROOT}/bin/clang++ && \
     cd / && \
     rm -rf /build && \
     find ${CROSS_ROOT} -exec chmod a+r '{}' \; && \

@@ -1,18 +1,23 @@
-FROM multiarch/alpine:i386-latest-stable
+FROM --platform=linux/386 i386/alpine:latest
+
+# The base image of Alpine 3.25 uses cdn.alpinelinux.org; older releases use
+# dl-cdn.alpinelinux.org.  Replace either spelling, and leave the base's
+# repositories untouched when no override is given.
+ARG APK_MIRROR=
+RUN if [ -n "${APK_MIRROR}" ]; then \
+        sed -i -e "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" \
+               -e "s|cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi
 
 RUN apk add bash sudo curl tar
-RUN apk add cmake make && apk add git && apk add xz && apk add shadow
+RUN apk add build-base cmake make git xz shadow
 RUN apk add pkgconfig gtk+3.0-dev
 
-RUN curl --retry 5 -LO http://musl.cc/i686-linux-musl-cross.tgz && \
-    tar -C /usr -xvf i686-linux-musl-cross.tgz && \
-    rm i686-linux-musl-cross.tgz
-
-ENV AS=/usr/i686-linux-musl-cross/bin/i686-linux-musl-as \
-    AR=/usr/i686-linux-musl-cross/bin/i686-linux-musl-ar \
-    CC=/usr/i686-linux-musl-cross/bin/i686-linux-musl-gcc \
-    CPP=/usr/i686-linux-musl-cross/bin/i686-linux-musl-cpp \
-    CXX=/usr/i686-linux-musl-cross/bin/i686-linux-musl-g++ \
-    LD=/usr/i686-linux-musl-cross/bin/i686-linux-musl-ld
+ENV AS=as \
+    AR=ar \
+    CC=gcc \
+    CPP=cpp \
+    CXX=g++ \
+    LD=ld
 
 RUN echo 'adduser -D $1 -u $2' > /usr/build_user.sh

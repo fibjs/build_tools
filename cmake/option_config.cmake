@@ -64,26 +64,10 @@ function(config)
         check_glibc(fcntl yes GLIB_C_FCNTL)
     endif()
 
-    # <compare> (C++20 three-way comparison) is missing on older libstdc++ /
-    # libc++; the libraries then get the bundled fallback header
-    # (see option_flags_clang.cmake).  Probed once here, not once per library.
-    #
-    # The directory is added *after* the probe on purpose: the fallback headers
-    # shadow the system ones, so a probe that ran with them in the include path
-    # would answer for the patch instead of the toolchain.  This directory (the
-    # tree root in the single project layout, the library directory when a
-    # library is configured on its own) is inherited by everything built below
-    # it.
-    if(NOT "${BUILD_OS}" STREQUAL "Windows")
-        include(CheckIncludeFileCXX)
-        set(CMAKE_REQUIRED_FLAGS "-std=gnu++20")
-        check_include_file_cxx(compare HAS_COMPARE)
-        unset(CMAKE_REQUIRED_FLAGS)
-
-        if(NOT HAS_COMPARE)
-            include_directories("${BT_CMAKE_DIR}/../patch/cxx20/10")
-        endif()
-    endif()
+    # The supported toolchains now all provide <compare>, <concepts>, <span>
+    # and <bit>; the old GCC 9 fallback headers (patch/cxx20/10) have been
+    # removed.  Keep this note so a future toolchain that lacks one of them
+    # gets a real compile error instead of silently shadowing its headers.
 
     # Check C++20 standard library features using project configured flags
     # Need to explicitly add -std=gnu++20 since CMAKE_CXX_STANDARD is not

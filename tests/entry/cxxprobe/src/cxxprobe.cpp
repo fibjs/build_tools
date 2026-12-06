@@ -12,10 +12,9 @@
  *   * a cross build has to be compiled for the architecture it was asked for -
  *     the target triple and the sysroot are part of the base flags, and without
  *     them the compiler silently emits code for the host;
- *   * <compare>/<span>/<bit> are the headers the bundled fallback
- *     (patch/cxx20/10) provides for toolchains that lack them, and the fallback
- *     must not shadow the headers of a toolchain that has them (the fallback
- *     <concepts> redefines what libstdc++ 10 already has in C++20 mode).
+ *   * <compare>/<span>/<bit> are provided by every supported toolchain; the
+ *     old GCC 9 fallback headers (patch/cxx20/10) have been removed, so a
+ *     missing header is a real toolchain error rather than a silent shadowing.
  *
  * The executable in test/ checks the values at run time, tests/run.sh reports
  * the architecture and the standard that were compiled in.

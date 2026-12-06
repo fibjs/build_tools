@@ -1,6 +1,6 @@
 FROM fibjs/linux-build-env:x64
 
-RUN apt-get install g++-riscv64-linux-gnu -y && \
+RUN apt-get install g++-riscv64-linux-gnu g++-10-riscv64-linux-gnu -y && \
     dpkg --add-architecture riscv64 && \
     sed -i 's|^deb http://archive.ubuntu.com|deb [arch=amd64] http://archive.ubuntu.com|g' /etc/apt/sources.list && \
     sed -i 's|^deb http://security.ubuntu.com|deb [arch=amd64] http://security.ubuntu.com|g' /etc/apt/sources.list && \
