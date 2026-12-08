@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.10)
 # CMakeLists.txt in the unified build), and CMAKE_CURRENT_FUNCTION_LIST_DIR
 # needs CMake 3.17 while this tree supports 3.10.
 set(BT_CMAKE_DIR "${CMAKE_CURRENT_LIST_DIR}")
+include(${BT_CMAKE_DIR}/glibc_baseline.cmake)
 
 function(check_glibc func next flag)
     # 2.1 is the version i386 libm gives log2 (x86_64 starts at 2.2.5 and
@@ -40,6 +41,20 @@ function(config)
 	include(CheckCSourceCompiles)
     include(CheckCXXSourceCompiles)
 
+    # The supported Linux release baseline.  Keep the per-architecture floors in
+    # glibc_baseline.cmake as the single source of truth, and expose the value to
+    # the C/C++ sources so a build cannot silently regress to an older floor.
+    if(BUILD_OS STREQUAL "Linux")
+        bt_glibc_baseline(_glibc_baseline)
+    else()
+        set(_glibc_baseline "")
+    endif()
+    set(GLIBC_BASELINE "${_glibc_baseline}" CACHE INTERNAL "minimum glibc for this target" FORCE)
+    if(_glibc_baseline)
+        string(REPLACE "." "" _glibc_baseline_num "${_glibc_baseline}")
+        add_definitions(-DFIBJS_GLIBC_BASELINE=${_glibc_baseline_num})
+    endif()
+
     # The probes are expected (and cached); keep the configure log readable.
     set(CMAKE_REQUIRED_QUIET ON)
 
@@ -56,7 +71,6 @@ function(config)
     endif()
 
     if("${BUILD_OS}" STREQUAL "Linux")
-        check_glibc(memcpy no GLIB_C_MEMCPY)
         check_glibc(clock_gettime no GLIB_C_TIME)
         check_glibc(pow no GLIB_C_MATH)
         check_glibc(log2 no GLIB_C_MATH2)

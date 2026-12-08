@@ -2,7 +2,7 @@
 
 #cmakedefine HAVE_ICONV_H 1
 
-#cmakedefine GLIB_C_MEMCPY "${GLIB_C_MEMCPY}"
+#cmakedefine GLIBC_BASELINE "${GLIBC_BASELINE}"
 #cmakedefine GLIB_C_FCNTL "${GLIB_C_FCNTL}"
 #cmakedefine GLIB_C_MATH "${GLIB_C_MATH}"
 #cmakedefine GLIB_C_MATH2 "${GLIB_C_MATH2}"

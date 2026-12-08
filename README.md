@@ -30,6 +30,12 @@ cmake --build out/Linux_x64_release -- -j8
 `-DBUILD_OS`, `-DBUILD_ARCH`, `-DBUILD_TYPE`, `-DBUILD_JOBS`) and computes the
 artifact directory `BT_BIN_DIR` (`bin/<OS>_<ARCH>_<TYPE>`).
 
+The minimum glibc version of Linux release targets is defined per architecture
+in `cmake/glibc_baseline.cmake`. The generated `glibc_config.h` exposes it as
+`GLIBC_BASELINE`, and `scripts/check_glibc.sh` verifies the packaged binary
+against it. Do not add compatibility shims for symbols that are already part of
+the baseline.
+
 A top-level CMakeLists.txt adds the projects with `add_subdirectory` and calls
 `bt_config_target()` once for the whole tree (feature checks and the
 generated `glibc_config.h` / `std_config.h` / `gitinfo.h`).
