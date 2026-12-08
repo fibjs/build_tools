@@ -20,8 +20,10 @@ set(EXECUTABLE_OUTPUT_PATH "${BIN_PATH}")
 
 function(setup_result_library name)
     if("${BUILD_OS}" STREQUAL "Windows")
+        # synchronization: libuv 1.53's win/pipe.c uses WaitOnAddress() /
+        # WakeByAddressSingle(), exported by Synchronization.lib.
         target_link_libraries(${name} winmm ws2_32 psapi dbghelp shlwapi urlmon
-            userenv advapi32 kernel32 iphlpapi comctl32)
+            userenv advapi32 kernel32 iphlpapi comctl32 synchronization)
 
         set_target_properties(${name} PROPERTIES
             ARCHIVE_OUTPUT_DIRECTORY_RELEASE "${LIBRARY_OUTPUT_PATH}"
