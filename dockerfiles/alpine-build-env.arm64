@@ -10,14 +10,19 @@ RUN if [ -n "${APK_MIRROR}" ]; then \
     fi
 
 RUN apk add bash sudo curl tar
-RUN apk add build-base cmake make git xz shadow
+RUN apk add cmake make git xz shadow
 RUN apk add pkgconfig gtk+3.0-dev
 
-ENV AS=as \
-    AR=ar \
-    CC=gcc \
-    CPP=cpp \
-    CXX=g++ \
-    LD=ld
+RUN curl --retry 5 -fsSLO https://musl.cc/aarch64-linux-musl-cross.tgz && \
+    echo 'c909817856d6ceda86aa510894fa3527eac7989f0ef6e87b5721c58737a06c38  aarch64-linux-musl-cross.tgz' | sha256sum -c - && \
+    tar -C /usr -xvf aarch64-linux-musl-cross.tgz && \
+    rm aarch64-linux-musl-cross.tgz
+
+ENV AS=/usr/aarch64-linux-musl-cross/bin/aarch64-linux-musl-as \
+    AR=/usr/aarch64-linux-musl-cross/bin/aarch64-linux-musl-ar \
+    CC=/usr/aarch64-linux-musl-cross/bin/aarch64-linux-musl-gcc \
+    CPP=/usr/aarch64-linux-musl-cross/bin/aarch64-linux-musl-cpp \
+    CXX=/usr/aarch64-linux-musl-cross/bin/aarch64-linux-musl-g++ \
+    LD=/usr/aarch64-linux-musl-cross/bin/aarch64-linux-musl-ld
 
 RUN echo 'adduser -D $1 -u $2' > /usr/build_user.sh
