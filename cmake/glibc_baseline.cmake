@@ -11,6 +11,11 @@ function(bt_glibc_baseline out)
 
     if(BUILD_ARCH STREQUAL "arm64" OR BUILD_ARCH STREQUAL "ppc64")
         set(version "2.17")
+    elseif(BUILD_ARCH STREQUAL "mips64")
+        # The mips64 sysroot only carries clock_gettime/clock_getres at 2.17,
+        # so the binary imports them from GLIBC_2.17 no matter what the
+        # baseline is set to; 2.15 made the installer reject every build.
+        set(version "2.17")
     elseif(BUILD_ARCH STREQUAL "riscv64")
         set(version "2.27")
     elseif(BUILD_ARCH MATCHES "^loong64")
