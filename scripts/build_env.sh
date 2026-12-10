@@ -404,16 +404,31 @@ if [[ $BUILD_DOCKER ]]; then
 
     if [ -t 1 ]; then DOCKER_TTY='ti'; else DOCKER_TTY='i'; fi
 
-    USER_ID=$(id -u ${USER})
+    # The user the build runs as inside the container.  The owner of the work
+    # tree prevails over the caller: a build started by root (sudo, or a raw
+    # `docker run`, whose container runs as root) must not leave root-owned
+    # files in a tree owned by a normal user - they break every later non-root
+    # build with permission errors that look like compiler failures.
+    USER_ID=$(id -u)
+    USER_NAME="${USER:-$(id -un)}"
+    WORK_OWNER_UID=$(stat -c %u "${WORK_ROOT}" 2>/dev/null) || WORK_OWNER_UID=0
+    if [[ ${WORK_OWNER_UID} != 0 && ${USER_ID} == 0 ]]; then
+        USER_ID=${WORK_OWNER_UID}
+        USER_NAME=$(getent passwd "${USER_ID}" 2>/dev/null | cut -d: -f1)
+        [[ -z "${USER_NAME}" ]] && USER_NAME="builder"
+        echo " - building as ${USER_NAME} (uid ${USER_ID}), the owner of ${WORK_ROOT}, instead of root"
+    fi
+
     # Pass the layout environment into the container: inside it the paths
     # cannot always be re-derived (build_tools may be the repository root).
     DOCKER_ENV="-e VENDER_ROOT=${VENDER_ROOT} -e WORK_ROOT=${WORK_ROOT} -e BUILD_ENTRY=${BUILD_ENTRY:-${VENDER_ROOT}} -e EXTRA_DEPS_DIR=${EXTRA_DEPS_DIR}"
     if [[ $USER_ID == 0 ]]; then
+        echo " - warning: building as root; files under ${WORK_ROOT} will be owned by root"
         docker run -${DOCKER_TTY} --rm -v ${WORK_ROOT}:${WORK_ROOT} ${DOCKER_ENV} ${BUILD_IMAGE} \
             bash -c "cd ${BUILD_ENTRY:-${VENDER_ROOT}} && bash build ${args}"
     else
         docker run -${DOCKER_TTY} --rm -v ${WORK_ROOT}:${WORK_ROOT} ${DOCKER_ENV} ${BUILD_IMAGE} \
-            bash -c "cd ${BUILD_ENTRY:-${VENDER_ROOT}} && bash /usr/build_user.sh ${USER} ${USER_ID} && sudo -E -u ${USER} bash build ${args}"
+            bash -c "cd ${BUILD_ENTRY:-${VENDER_ROOT}} && bash /usr/build_user.sh ${USER_NAME} ${USER_ID} && sudo -E -u ${USER_NAME} bash build ${args}"
     fi
     exit $?
 fi
